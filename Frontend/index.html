@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>دژبان | تست سرویس‌ها</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header><h1>دژبان</h1><p>رابط تست دستی سرویس‌ها</p></header>
+<main>
+<section id="personnel">
+  <h2>پرسنل</h2>
+  <form data-create="personnel">
+    <label>نام<input name="firstName" required maxlength="100"></label>
+    <label>نام خانوادگی<input name="lastName" required maxlength="100"></label>
+    <label>شماره پرسنلی<input name="personnelNumber" required maxlength="50"></label>
+    <label>نقش<select name="role"><option value="Manager">مدیر</option><option value="Employee">کارمند</option></select></label>
+    <button type="submit">ثبت پرسنل</button>
+  </form>
+  <div class="actions">
+    <button type="button" data-list="personnel">دریافت فهرست پرسنل</button>
+    <form data-detail="personnel"><label>شناسه پرسنل<input name="id" type="number" min="1" max="2147483647" required></label><button>دریافت جزئیات</button></form>
+  </div>
+  <div class="result" aria-live="polite"><p class="status">هنوز درخواستی ارسال نشده است.</p><pre class="response">—</pre></div>
+</section>
+<section id="missions">
+  <h2>مأموریت‌ها</h2>
+  <form data-create="missions">
+    <label>عنوان<input name="title" required maxlength="200"></label>
+    <label>توضیحات<textarea name="description" required maxlength="2000"></textarea></label>
+    <label>شناسه پرسنل<input name="personnelId" type="number" min="1" max="2147483647" required></label>
+    <label>نوع مأموریت<select name="type"><option value="Administrative">اداری</option><option value="Operational">عملیاتی</option><option value="Support">پشتیبانی</option></select></label>
+    <button type="submit">ثبت مأموریت</button>
+  </form>
+  <div class="actions">
+    <button type="button" data-list="missions">دریافت فهرست مأموریت‌ها</button>
+    <form data-detail="missions"><label>شناسه مأموریت<input name="id" type="number" min="1" max="2147483647" required></label><button>دریافت جزئیات</button></form>
+  </div>
+  <div class="result" aria-live="polite"><p class="status">هنوز درخواستی ارسال نشده است.</p><pre class="response">—</pre></div>
+</section>
+<section id="notifications">
+  <h2>اعلان‌ها</h2>
+  <button type="button" data-list="notifications">دریافت فهرست اعلان‌ها</button>
+  <div class="result" aria-live="polite"><p class="status">هنوز درخواستی ارسال نشده است.</p><pre class="response">—</pre></div>
+</section>
+</main>
+</body>
+</html>
