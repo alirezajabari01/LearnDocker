@@ -8,11 +8,11 @@ public sealed class MissionNotificationPublisher(
     IServiceScopeFactory scopes, IConfiguration configuration,
     ILogger<MissionNotificationPublisher> logger) : BackgroundService
 {
-    private const string Queue = "dejban.mission-created";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var queue = configuration["RabbitMQ:Queue"] ?? "dejban.mission-created";
         var factory = new ConnectionFactory
         {
             HostName = configuration["RabbitMQ:Host"] ?? "localhost",
@@ -29,33 +29,36 @@ public sealed class MissionNotificationPublisher(
                 await using var channel = await connection.CreateChannelAsync(
                     new CreateChannelOptions(publisherConfirmationsEnabled: true,
                         publisherConfirmationTrackingEnabled: true), stoppingToken);
-                await channel.QueueDeclareAsync(Queue, durable: true, exclusive: false,
+                await channel.QueueDeclareAsync(queue, durable: true, exclusive: false,
                     autoDelete: false, cancellationToken: stoppingToken);
 
                 while (!stoppingToken.IsCancellationRequested && channel.IsOpen)
                 {
                     using var scope = scopes.CreateScope();
                     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                    var pending = await db.Missions.Where(item => !item.NotificationPublished)
-                        .OrderBy(item => item.Id).Take(20).ToListAsync(stoppingToken);
-                    foreach (var mission in pending)
+                    var pending = await db.MissionEvents.Where(item => !item.Published)
+                        .OrderBy(item => item.CreatedAtUtc).ThenBy(item => item.Id)
+                        .Take(20).ToListAsync(stoppingToken);
+                    foreach (var missionEvent in pending)
                     {
                         var body = JsonSerializer.SerializeToUtf8Bytes(
-                            new MissionCreated(mission.Id, mission.Title, mission.Description), Json);
+                            new MissionMessage(missionEvent.Id.ToString(), missionEvent.MissionId,
+                                missionEvent.Title, missionEvent.Description, missionEvent.Type.ToString()), Json);
                         var properties = new BasicProperties
                         {
                             Persistent = true,
                             ContentType = "application/json",
-                            MessageId = $"mission-created:{mission.Id}"
+                            MessageId = missionEvent.Id.ToString()
                         };
                         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                         timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                        await channel.BasicPublishAsync("", Queue, mandatory: true,
+                        await channel.BasicPublishAsync("", queue, mandatory: true,
                             basicProperties: properties, body: body, cancellationToken: timeout.Token);
                         // Only mark sent after broker confirmation. A repeat is safe for the consumer.
-                        mission.NotificationPublished = true;
+                        missionEvent.Published = true;
                         await db.SaveChangesAsync(stoppingToken);
-                        logger.LogInformation("Published notification for mission {MissionId}", mission.Id);
+                        logger.LogInformation("Published {Type} for mission {MissionId}",
+                            missionEvent.Type, missionEvent.MissionId);
                     }
                     await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
                 }
@@ -70,5 +73,5 @@ public sealed class MissionNotificationPublisher(
         }
     }
 
-    private sealed record MissionCreated(int MissionId, string Title, string Description);
+    private sealed record MissionMessage(string EventId, int MissionId, string Title, string Description, string Type);
 }

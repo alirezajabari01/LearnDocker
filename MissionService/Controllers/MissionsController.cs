@@ -24,11 +24,52 @@ public class MissionsController(AppDbContext db, IHttpClientFactory clients, Per
     [HttpPost]
     public async Task<ActionResult<Mission>> Create(MissionInput input)
     {
+        var error = await ValidatePersonnel(input.PersonnelId);
+        if (error is not null) return error;
+
+        var item = new Mission
+        {
+            Title = input.Title,
+            Description = input.Description,
+            PersonnelId = input.PersonnelId,
+            Type = input.Type,
+        };
+        db.Missions.Add(item);
+        AddEvent(item, MissionEventType.NewMission);
+        await db.SaveChangesAsync();
+        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<Mission>> Update(int id, MissionInput input)
+    {
+        var item = await db.Missions.FindAsync(id);
+        if (item is null) return NotFound();
+        var error = await ValidatePersonnel(input.PersonnelId);
+        if (error is not null) return error;
+
+        item.Title = input.Title;
+        item.Description = input.Description;
+        item.PersonnelId = input.PersonnelId;
+        item.Type = input.Type;
+        AddEvent(item, MissionEventType.MissionChanged);
+        await db.SaveChangesAsync();
+        return Ok(item);
+    }
+
+    private void AddEvent(Mission item, MissionEventType type) =>
+        db.MissionEvents.Add(new MissionEvent
+        {
+            Mission = item, Title = item.Title, Description = item.Description, Type = type
+        });
+
+    private async Task<ActionResult?> ValidatePersonnel(int personnelId)
+    {
         try
         {
             var client = clients.CreateClient("Personnel");
             using var response = await resilience.Policy.ExecuteAsync(
-                token => client.GetAsync($"api/personnel/{input.PersonnelId}", token),
+                token => client.GetAsync($"api/personnel/{personnelId}", token),
                 HttpContext.RequestAborted);
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return BadRequest(new { message = "Personnel does not exist." });
@@ -44,16 +85,7 @@ public class MissionsController(AppDbContext db, IHttpClientFactory clients, Per
             return StatusCode(503, new { message = "PersonnelService is unavailable." });
         }
 
-        var item = new Mission
-        {
-            Title = input.Title,
-            Description = input.Description,
-            PersonnelId = input.PersonnelId,
-            Type = input.Type,
-        };
-        db.Missions.Add(item);
-        await db.SaveChangesAsync();
-        return CreatedAtAction(nameof(GetById), new { id = item.Id }, item);
+        return null;
     }
 }
 

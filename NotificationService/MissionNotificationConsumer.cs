@@ -10,11 +10,11 @@ public sealed class MissionNotificationConsumer(
     IServiceScopeFactory scopes, IConfiguration configuration,
     ILogger<MissionNotificationConsumer> logger) : BackgroundService
 {
-    private const string Queue = "dejban.mission-created";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var queue = configuration["RabbitMQ:Queue"] ?? "dejban.mission-created";
         var factory = new ConnectionFactory
         {
             HostName = configuration["RabbitMQ:Host"] ?? "localhost",
@@ -29,7 +29,7 @@ public sealed class MissionNotificationConsumer(
             {
                 await using var connection = await factory.CreateConnectionAsync(stoppingToken);
                 await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
-                await channel.QueueDeclareAsync(Queue, durable: true, exclusive: false,
+                await channel.QueueDeclareAsync(queue, durable: true, exclusive: false,
                     autoDelete: false, cancellationToken: stoppingToken);
                 await channel.BasicQosAsync(0, 1, false, stoppingToken);
                 var consumer = new AsyncEventingBasicConsumer(channel);
@@ -37,23 +37,32 @@ public sealed class MissionNotificationConsumer(
                 {
                     try
                     {
-                        var message = JsonSerializer.Deserialize<MissionCreated>(delivery.Body.Span, Json);
+                        var message = JsonSerializer.Deserialize<MissionMessage>(delivery.Body.Span, Json);
                         if (message is null || message.MissionId <= 0 ||
                             string.IsNullOrWhiteSpace(message.Title) || message.Title.Length > 200 ||
                             string.IsNullOrWhiteSpace(message.Description) || message.Description.Length > 2000)
                             throw new JsonException("Invalid mission-created message.");
+                        // Accept messages left in the queue by the previous version.
+                        var typeName = message.Type ?? "NewMission";
+                        if (!Enum.TryParse<NotificationType>(typeName, out var type) ||
+                            !Enum.IsDefined(type) || message.EventId?.Length > 100 ||
+                            (type == NotificationType.MissionChanged && string.IsNullOrWhiteSpace(message.EventId)))
+                            throw new JsonException("Invalid event type or identity.");
+                        var eventId = string.IsNullOrWhiteSpace(message.EventId)
+                            ? $"mission-created:{message.MissionId}" : message.EventId;
 
                         using var scope = scopes.CreateScope();
                         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                         if (!await db.Notifications.AnyAsync(
-                            item => item.SourceMissionId == message.MissionId, stoppingToken))
+                            item => item.SourceEventId == eventId, stoppingToken))
                         {
                             db.Notifications.Add(new Notification
                             {
                                 SourceMissionId = message.MissionId,
+                                SourceEventId = eventId,
                                 Title = message.Title,
                                 Text = message.Description,
-                                Type = NotificationType.NewMission
+                                Type = type
                             });
                             try { await db.SaveChangesAsync(stoppingToken); }
                             catch (DbUpdateException exception) when (
@@ -80,7 +89,7 @@ public sealed class MissionNotificationConsumer(
                             cancellationToken: stoppingToken);
                     }
                 };
-                await channel.BasicConsumeAsync(Queue, autoAck: false, consumer: consumer,
+                await channel.BasicConsumeAsync(queue, autoAck: false, consumer: consumer,
                     cancellationToken: stoppingToken);
                 while (connection.IsOpen && channel.IsOpen && !stoppingToken.IsCancellationRequested)
                     await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
@@ -95,5 +104,5 @@ public sealed class MissionNotificationConsumer(
         }
     }
 
-    private sealed record MissionCreated(int MissionId, string Title, string Description);
+    private sealed record MissionMessage(int MissionId, string Title, string Description, string? EventId, string? Type);
 }

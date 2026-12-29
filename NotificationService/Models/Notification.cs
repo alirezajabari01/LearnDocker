@@ -15,5 +15,6 @@ public class Notification : NotificationInput
 {
     public int Id { get; set; }
     public int? SourceMissionId { get; set; }
+    [MaxLength(100)] public string? SourceEventId { get; set; }
 }
 

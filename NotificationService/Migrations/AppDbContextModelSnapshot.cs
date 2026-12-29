@@ -29,6 +29,10 @@ namespace NotificationService.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("SourceEventId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int?>("SourceMissionId")
                         .HasColumnType("int");
 
@@ -47,9 +51,9 @@ namespace NotificationService.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SourceMissionId")
+                    b.HasIndex("SourceEventId")
                         .IsUnique()
-                        .HasFilter("[SourceMissionId] IS NOT NULL");
+                        .HasFilter("[SourceEventId] IS NOT NULL");
 
                     b.ToTable("Notifications");
                 });

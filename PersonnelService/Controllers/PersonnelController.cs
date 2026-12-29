@@ -21,6 +21,10 @@ public class PersonnelController(AppDbContext db) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Personnel>> Create(PersonnelInput input)
     {
+        var exists = await db.Personnel.AnyAsync(item => item.PersonnelNumber == input.PersonnelNumber);
+        if (exists)
+            return Conflict(new { message = "Personnel number already exists." });
+
         var item = new Personnel
         {
             FirstName = input.FirstName,

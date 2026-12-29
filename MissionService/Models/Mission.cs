@@ -15,7 +15,5 @@ public class MissionInput
 public class Mission : MissionInput
 {
     public int Id { get; set; }
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool NotificationPublished { get; set; }
 }
 

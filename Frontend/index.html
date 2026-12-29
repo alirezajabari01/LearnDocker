@@ -6,6 +6,7 @@
   <title>دژبان | تست سرویس‌ها</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
+  <script src="browser-notifications.js" defer></script>
 </head>
 <body>
 <header><h1>دژبان</h1><p>رابط تست دستی سرویس‌ها</p></header>
@@ -38,10 +39,22 @@
     <button type="button" data-list="missions">دریافت فهرست مأموریت‌ها</button>
     <form data-detail="missions"><label>شناسه مأموریت<input name="id" type="number" min="1" max="2147483647" required></label><button>دریافت جزئیات</button></form>
   </div>
+  <h3>ویرایش مأموریت</h3>
+  <p>با دریافت جزئیات، فرم زیر پر می‌شود؛ اطلاعات را تغییر بدهید و ذخیره کنید.</p>
+  <form data-update="missions">
+    <label>شناسه مأموریت<input name="id" type="number" min="1" max="2147483647" required></label>
+    <label>عنوان<input name="title" required maxlength="200"></label>
+    <label>توضیحات<textarea name="description" required maxlength="2000"></textarea></label>
+    <label>شناسه پرسنل<input name="personnelId" type="number" min="1" max="2147483647" required></label>
+    <label>نوع مأموریت<select name="type"><option value="Administrative">اداری</option><option value="Operational">عملیاتی</option><option value="Support">پشتیبانی</option></select></label>
+    <button type="submit">ذخیره تغییرات مأموریت</button>
+  </form>
   <div class="result" aria-live="polite"><p class="status">هنوز درخواستی ارسال نشده است.</p><pre class="response">—</pre></div>
 </section>
 <section id="notifications">
   <h2>اعلان‌ها</h2>
+  <button type="button" id="enable-browser-notifications">فعال‌کردن اعلان مرورگر</button>
+  <p id="browser-notification-status" role="status">با اجازهٔ شما، اعلان‌های جدید هر ۵ ثانیه بررسی می‌شوند؛ صفحه باید باز بماند.</p>
   <button type="button" data-list="notifications">دریافت فهرست اعلان‌ها</button>
   <div class="result" aria-live="polite"><p class="status">هنوز درخواستی ارسال نشده است.</p><pre class="response">—</pre></div>
 </section>

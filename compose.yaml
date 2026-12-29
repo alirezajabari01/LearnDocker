@@ -1,5 +1,10 @@
 # Local learning environment. Supply SQL_PASSWORD through your shell environment.
 services:
+  frontend:
+    build: ./Frontend
+    ports:
+      - "5500:80"
+
   rabbitmq:
     image: rabbitmq:4-management
     container_name: dejban-rabbitmq
@@ -82,5 +87,4 @@ services:
 volumes:
   sql-data:
   rabbitmq-data:
-    external: true
     name: dejban-rabbitmq-data

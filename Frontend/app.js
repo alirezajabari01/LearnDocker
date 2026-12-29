@@ -12,7 +12,7 @@ async function request(service, method, suffix = "", body) {
   const status = section.querySelector(".status");
   const output = section.querySelector(".response");
   const url = endpoints[service] + suffix;
-  const buttons = section.querySelectorAll("button");
+  const buttons = section.querySelectorAll("button:not(#enable-browser-notifications)");
   buttons.forEach(button => button.disabled = true);
   result.className = "result";
   status.textContent = "در حال ارسال درخواست…";
@@ -28,10 +28,12 @@ async function request(service, method, suffix = "", body) {
     httpStatus = response.status;
     const text = await response.text();
     let formatted = text || "(پاسخ خالی)";
-    try { formatted = JSON.stringify(JSON.parse(text), null, 2); } catch { /* Preserve non-JSON responses. */ }
+    let data;
+    try { data = JSON.parse(text); formatted = JSON.stringify(data, null, 2); } catch { /* Preserve non-JSON responses. */ }
     result.className = "result " + (response.ok ? "success" : "error");
     status.textContent = (response.ok ? "موفق" : "ناموفق") + " | HTTP " + response.status;
     output.textContent = method + " " + url + "\n\n" + formatted;
+    if (response.ok) return data;
   } catch (error) {
     result.className = "result error";
     status.textContent = "ناموفق | " + (httpStatus ? "HTTP " + httpStatus : "کد HTTP دریافت نشد");
@@ -52,9 +54,23 @@ document.querySelectorAll("[data-create]").forEach(form => {
 });
 
 document.querySelectorAll("[data-detail]").forEach(form => {
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = await request(form.dataset.detail, "GET", "/" + Number(new FormData(form).get("id")));
+    if (form.dataset.detail === "missions" && data) {
+      const edit = document.querySelector('[data-update="missions"]');
+      for (const name of ["id", "title", "description", "personnelId", "type"])
+        edit.elements.namedItem(name).value = data[name];
+    }
+  });
+});
+
+document.querySelectorAll("[data-update]").forEach(form => {
   form.addEventListener("submit", event => {
     event.preventDefault();
-    request(form.dataset.detail, "GET", "/" + Number(new FormData(form).get("id")));
+    const { id, ...body } = Object.fromEntries(new FormData(form));
+    body.personnelId = Number(body.personnelId);
+    request(form.dataset.update, "PUT", "/" + Number(id), body);
   });
 });
 
