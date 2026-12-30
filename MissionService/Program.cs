@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddProvider(new PersonnelFileLoggerProvider(
+    Path.Combine(builder.Environment.ContentRootPath, "logs")));
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
     policy.WithOrigins("http://localhost:5500", "http://127.0.0.1:5500")
         .WithMethods("GET", "POST", "PUT").WithHeaders("Content-Type")));

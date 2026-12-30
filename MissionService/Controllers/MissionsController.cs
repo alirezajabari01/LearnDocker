@@ -68,8 +68,8 @@ public class MissionsController(AppDbContext db, IHttpClientFactory clients, Per
         try
         {
             var client = clients.CreateClient("Personnel");
-            using var response = await resilience.Policy.ExecuteAsync(
-                token => client.GetAsync($"api/personnel/{personnelId}", token),
+            using var response = await resilience.CheckAsync(
+                client, personnelId, HttpContext.TraceIdentifier,
                 HttpContext.RequestAborted);
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return BadRequest(new { message = "Personnel does not exist." });

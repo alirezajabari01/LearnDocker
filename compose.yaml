@@ -53,6 +53,8 @@ services:
 
   mission:
     build: ./MissionService
+    volumes:
+      - ./logs:/app/logs
     ports:
       - "5101:8080"
     environment:
