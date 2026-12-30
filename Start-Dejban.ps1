@@ -15,22 +15,27 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Compose configuration is invalid.' }
     dotnet tool restore
     if ($LASTEXITCODE -ne 0) { throw 'EF tool restore failed.' }
-    docker compose stop mission notification
+    docker compose stop personnel mission notification
     if ($LASTEXITCODE -ne 0) { throw 'Could not stop services before migration.' }
     docker compose up -d --wait sqlserver rabbitmq
     if ($LASTEXITCODE -ne 0) { throw 'SQL or RabbitMQ is not ready.' }
 
-    foreach ($service in @('PersonnelService', 'MissionService', 'NotificationService')) {
+    $services = @(
+        @{ Project = 'PersonnelService'; Database = 'PersonnelDb' }
+        @{ Project = 'MissionService'; Database = 'MissionDb' }
+        @{ Project = 'NotificationService'; Database = 'NotificationDb' }
+    )
+    foreach ($service in $services) {
         $connection = [System.Data.Common.DbConnectionStringBuilder]::new()
         $connection['Server'] = '127.0.0.1,14330'
-        $connection['Database'] = $service.Replace('Service', 'Db')
+        $connection['Database'] = $service.Database
         $connection['User ID'] = 'sa'
         $connection['Password'] = $env:SQL_PASSWORD
         $connection['Encrypt'] = 'True'
         $connection['TrustServerCertificate'] = 'True'
         $env:ConnectionStrings__Database = $connection.ConnectionString
-        dotnet ef database update --project $service
-        if ($LASTEXITCODE -ne 0) { throw "Migration failed: $service" }
+        dotnet ef database update --project $service.Project
+        if ($LASTEXITCODE -ne 0) { throw "Migration failed: $($service.Project)" }
     }
     docker compose up --build -d
     if ($LASTEXITCODE -ne 0) { throw 'Build or startup failed.' }
